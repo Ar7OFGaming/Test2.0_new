@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="Black">
+    <option name="sdkName" value="Python 3.11 (Test2.0)" />
+  </component>
+  <component name="ProjectRootManager">
+    <output url="file://$APPLICATION_HOME_DIR$/Test2.0/out" />
+  </component>
+</project>
