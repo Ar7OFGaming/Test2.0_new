@@ -1,6 +1,6 @@
 package org.example.new_new_mvp.service;
 
-import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.InputStreamResource;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -62,41 +62,21 @@ public class WebhookService {
     }
     
     /**
-     * Кнопка 1: Загрузить и анализировать компетенции (С ФАЙЛАМИ В BASE64)
-     * Отправляет файлы в base64 и данные пользователя для анализа через JSON
+     * Кнопка 1: Загрузить и анализировать компетенции (С ФАЙЛАМИ через Multipart)
+     * Отправляет файлы и данные пользователя для анализа через multipart/form-data
      */
-    public String sendCompetencyAnalysisWebhookWithFiles(UUID userId, String userEmail, String userName, 
-                                                         String profileData, String companyName, 
+    public String sendCompetencyAnalysisWebhookWithFiles(UUID userId, String userEmail, String userName,
+                                                         String profileData, String companyName,
                                                          List<MultipartFile> files) {
         try {
-            // Формируем JSON массив файлов с base64
-            StringBuilder filesJson = new StringBuilder("[");
-            if (files != null && !files.isEmpty()) {
-                for (int i = 0; i < files.size(); i++) {
-                    MultipartFile file = files.get(i);
-                    if (i > 0) filesJson.append(",");
-                    
-                    // Кодируем файл в base64
-                    String base64Content = java.util.Base64.getEncoder().encodeToString(file.getBytes());
-                    
-                    filesJson.append(String.format("""
-                        {
-                            "originalFileName": "%s",
-                            "size": %d,
-                            "contentType": "%s",
-                            "content": "%s"
-                        }
-                        """,
-                        file.getOriginalFilename() != null ? file.getOriginalFilename().replace("\"", "\\\"") : "",
-                        file.getSize(),
-                        file.getContentType() != null ? file.getContentType().replace("\"", "\\\"") : "",
-                        base64Content
-                    ));
-                }
-            }
-            filesJson.append("]");
-            
-            String webhookPayload = String.format("""
+            RestTemplate restTemplate = new RestTemplate();
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.MULTIPART_FORM_DATA);
+
+            MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+
+            // Добавляем JSON с метаданными
+            String jsonPayload = String.format("""
                 {
                     "action": "analyze_competencies",
                     "userId": "%s",
@@ -104,7 +84,6 @@ public class WebhookService {
                     "userName": "%s",
                     "profileData": %s,
                     "companyName": "%s",
-                    "files": %s,
                     "timestamp": "%s"
                 }
                 """,
@@ -113,20 +92,38 @@ public class WebhookService {
                 userName != null ? userName : "",
                 profileData != null ? profileData : "{}",
                 companyName != null ? companyName : "",
-                filesJson.toString(),
                 LocalDateTime.now().toString()
             );
-            
-            System.out.println("=== WEBHOOK JSON WITH BASE64 FILES ===");
+            body.add("json", jsonPayload);
+
+            // Добавляем файлы
+            if (files != null && !files.isEmpty()) {
+                for (MultipartFile file : files) {
+                    InputStreamResource fileResource = new InputStreamResource(file.getInputStream()) {
+                        @Override
+                        public String getFilename() {
+                            return file.getOriginalFilename();
+                        }
+                    };
+                    body.add("file", fileResource);
+                }
+            }
+
+            HttpEntity<MultiValueMap<String, Object>> requestEntity = new HttpEntity<>(body, headers);
+
+            System.out.println("=== WEBHOOK MULTIPART SEND START ===");
             System.out.println("URL: " + WEBHOOK_ANALYZE_COMPETENCIES);
             System.out.println("Files count: " + (files != null ? files.size() : 0));
             System.out.println("User: " + userEmail);
-            System.out.println("Payload size: " + webhookPayload.length() + " bytes");
-            
-            String response = sendWebhook(WEBHOOK_ANALYZE_COMPETENCIES, webhookPayload);
-            
+
+            String response = restTemplate.postForObject(WEBHOOK_ANALYZE_COMPETENCIES, requestEntity, String.class);
+
+            System.out.println("=== WEBHOOK RESPONSE ===");
+            System.out.println(response);
+            System.out.println("=== END ===");
+
             return response;
-            
+
         } catch (Exception e) {
             System.out.println("=== WEBHOOK ERROR ===");
             System.out.println("Error: " + e.getMessage());

@@ -2,6 +2,11 @@ const express = require('express');
 const router = express.Router();
 const profileController = require('../controllers/ProfileController');
 const { authenticateToken, optionalAuth } = require('../config/jwt');
+const multer = require('multer');
+
+// Настраиваем multer для хранения файлов в памяти
+const storage = multer.memoryStorage();
+const upload = multer({ storage: storage, limits: { fileSize: 50 * 1024 * 1024 } }); // Лимит 50MB
 
 // Protected routes
 router.post('/', authenticateToken, profileController.createOrUpdateProfile);
@@ -11,12 +16,12 @@ router.get('/company/:companyId', authenticateToken, profileController.getCompan
 router.get('/all', authenticateToken, profileController.getAllProfiles);
 router.put('/:userId/status', authenticateToken, profileController.updateProfileStatus);
 router.post('/employee', authenticateToken, profileController.createEmployeeProfile);
-router.post('/:profileId/generate-ai', authenticateToken, profileController.generateAIProfile);
+router.post('/generate-ai', authenticateToken, profileController.generateAIProfile);
 router.post('/:userId/assign-job-role', authenticateToken, profileController.assignJobRoleToUser);
 router.post('/assign-job-role-flexible', authenticateToken, profileController.assignJobRoleFlexible);
 
-// Analyze competencies (Button 1) - без аутентификации для демо
-router.post('/analyze-competencies', profileController.analyzeCompetencies);
+// Analyze competencies (Button 1) - теперь с файлами
+router.post('/analyze-competencies', upload.array('files', 10), profileController.analyzeCompetencies);
 
 // Public routes
 router.get('/email/:email', profileController.findProfileByEmail);

@@ -1,4 +1,5 @@
 const profileService = require('../services/ProfileService');
+const webhookService = require('../services/WebhookService');
 const { authenticateToken, optionalAuth } = require('../config/jwt');
 
 class ProfileController {
@@ -173,22 +174,20 @@ class ProfileController {
   // Generate AI profile (Button 3)
   async generateAIProfile(req, res) {
     try {
-      const { profileId } = req.params;
-      
-      // В мок-режиме просто возвращаем успех
-      const result = {
-        message: 'AI profile generation initiated successfully',
-        userId: profileId,
-        userEmail: 'user@example.com',
-        activationCode: 'mock-activation-code',
-        status: 'webhook_sent',
-        webhookResponse: 'Mock webhook response'
-      };
+      const { email } = req.body;
+
+      if (!email) {
+        return res.status(400).json({
+          error: 'User email is required to generate AI profile'
+        });
+      }
+
+      const result = await profileService.generateAIProfile(email);
       
       res.json(result);
     } catch (error) {
       console.error('Generate AI profile error:', error);
-      res.status(400).json({
+      res.status(error.statusCode || 500).json({
         error: error.message
       });
     }
@@ -264,7 +263,8 @@ class ProfileController {
   // Analyze competencies (Button 1)
   async analyzeCompetencies(req, res) {
     try {
-      const { userEmail, activationCode } = req.body;
+      const { userEmail, userName, companyName, profileData } = req.body;
+      const files = req.files;
 
       if (!userEmail) {
         return res.status(400).json({
@@ -272,20 +272,35 @@ class ProfileController {
         });
       }
 
-      // В мок-режиме просто возвращаем успех
-      const result = {
-        message: 'Competencies analysis initiated successfully',
-        userEmail: userEmail,
-        activationCode: activationCode || 'mock-activation-code',
-        status: 'analysis_started',
-        webhookResponse: 'Mock webhook response'
-      };
+      let result;
+      if (files && files.length > 0) {
+        // Если есть файлы, отправляем их вместе с данными
+        console.log(`[ProfileController] Analyzing competencies for ${userEmail} with ${files.length} files.`);
+        result = await webhookService.sendCompetencyAnalysisWebhookWithFiles(
+          req.user?.userId, // userId может быть null, если нет аутентификации
+          userEmail,
+          userName,
+          profileData,
+          companyName,
+          files
+        );
+      } else {
+        // Если файлов нет, отправляем только данные
+        console.log(`[ProfileController] Analyzing competencies for ${userEmail} without files.`);
+        result = await webhookService.sendCompetencyAnalysisWebhook(
+          req.user?.userId,
+          userEmail,
+          userName,
+          profileData,
+          companyName
+        );
+      }
       
       res.json(result);
     } catch (error) {
       console.error('Analyze competencies error:', error);
-      res.status(400).json({
-        error: error.message
+      res.status(500).json({
+        error: 'Failed to initiate competency analysis: ' + error.message
       });
     }
   }

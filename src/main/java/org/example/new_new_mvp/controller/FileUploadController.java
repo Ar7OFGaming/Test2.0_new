@@ -102,16 +102,8 @@ public class FileUploadController {
                 
             } catch (Exception webhookException) {
                 log.error("Error sending competency analysis webhook: {}", webhookException.getMessage(), webhookException);
-                // Даже если webhook не отправился, возвращаем успех для фронтенда
-                List<Map<String, Object>> responses = new java.util.ArrayList<>();
-                for (MultipartFile file : fileList) {
-                    Map<String, Object> fileResponse = new java.util.HashMap<>();
-                    fileResponse.put("id", java.util.UUID.randomUUID().toString());
-                    fileResponse.put("originalFileName", file.getOriginalFilename());
-                    fileResponse.put("fileSize", file.getSize());
-                    responses.add(fileResponse);
-                }
-                return ResponseEntity.ok(responses);
+                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("error", "Failed to send competency analysis webhook: " + webhookException.getMessage()));
             }
             
         } catch (Exception e) {

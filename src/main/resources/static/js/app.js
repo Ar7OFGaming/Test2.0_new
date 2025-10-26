@@ -87,6 +87,12 @@ class ITProfileApp {
             this.handleRegister();
         });
 
+        // Activation code form
+        document.getElementById('activationCodeForm')?.addEventListener('submit', (e) => {
+            e.preventDefault();
+            this.handleActivationCodeLogin();
+        });
+
         // Role toggle
         document.getElementById('registerRole')?.addEventListener('change', (e) => {
             this.toggleCompanyNameField(e.target.value);
@@ -153,6 +159,54 @@ class ITProfileApp {
         } catch (error) {
             console.error('Login error:', error);
             this.showAlert('Ошибка соединения с сервером', 'danger');
+        }
+    }
+
+    async handleActivationCodeLogin() {
+        const activationCode = document.getElementById('activationCode').value;
+        if (!activationCode) {
+            this.showAlert('Пожалуйста, введите код активации', 'warning');
+            return;
+        }
+
+        try {
+            const response = await fetch(`${this.apiBaseUrl}/auth/login-by-code`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ activationCode })
+            });
+
+            // ВАЖНО: Проверяем, является ли ответ JSON перед парсингом
+            const contentType = response.headers.get("content-type");
+            if (contentType && contentType.indexOf("application/json") !== -1) {
+                const data = await response.json();
+                if (response.ok) {
+                    this.token = data.token;
+                    this.currentUser = data;
+                    localStorage.setItem('token', this.token);
+                    localStorage.setItem('user', JSON.stringify(data));
+
+                    this.showAlert('Успешный вход по коду!', 'success');
+                    this.hideModal('loginModal');
+                    
+                    // Всегда перенаправляем на профиль после входа по коду
+                    window.location.href = '/profile';
+
+                } else {
+                    this.showAlert(data.message || 'Неверный код активации или ошибка сервера', 'danger');
+                }
+            } else {
+                // Если ответ не JSON, читаем как текст
+                const textData = await response.text();
+                console.error('Server response is not JSON:', textData);
+                this.showAlert('Произошла ошибка сервера. Ответ не в формате JSON.', 'danger');
+            }
+
+        } catch (error) {
+            console.error('Activation code login error:', error);
+            this.showAlert('Ошибка соединения при входе по коду', 'danger');
         }
     }
 

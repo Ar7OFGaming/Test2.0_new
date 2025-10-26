@@ -43,7 +43,7 @@ class WebhookService {
     }
   }
 
-  // Button 1: Analyze competencies with files
+  // Button 1: Analyze competencies with files (Asynchronous Fire-and-Forget)
   async sendCompetencyAnalysisWebhookWithFiles(userId, userEmail, userName, profileData, companyName, files) {
     try {
       const filesData = files.map(file => ({
@@ -64,16 +64,30 @@ class WebhookService {
         timestamp: new Date().toISOString()
       };
 
-      console.log('=== WEBHOOK JSON WITH BASE64 FILES ===');
+      console.log('=== ASYNC WEBHOOK TRIGGER ===');
       console.log('URL:', this.WEBHOOK_ANALYZE_COMPETENCIES);
-      console.log('Files count:', files ? files.length : 0);
       console.log('User:', userEmail);
-      console.log('Payload size:', JSON.stringify(webhookPayload).length, 'bytes');
+      
+      // Fire-and-forget: we trigger the webhook but don't wait for it to finish.
+      // We log the result in the background.
+      this.sendWebhook(this.WEBHOOK_ANALYZE_COMPETENCIES, webhookPayload)
+        .then(response => {
+          console.log(`[BACKGROUND SUCCESS] Webhook for ${userEmail} completed.`);
+          console.log('n8n Response:', response);
+        })
+        .catch(error => {
+          console.error(`[BACKGROUND ERROR] Webhook for ${userEmail} failed.`);
+          console.error('Error:', error.message);
+        });
 
-      const response = await this.sendWebhook(this.WEBHOOK_ANALYZE_COMPETENCIES, webhookPayload);
-      return response;
+      // Immediately return a success response to the controller
+      return {
+        message: 'Webhook received, and analysis has started in the background.',
+        status: 'processing'
+      };
+
     } catch (error) {
-      console.error('=== WEBHOOK ERROR ===');
+      console.error('=== WEBHOOK SETUP ERROR ===');
       console.error('Error:', error.message);
       throw new Error(`Failed to send webhook: ${error.message}`);
     }

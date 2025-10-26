@@ -25,6 +25,29 @@ class ProfileRepository {
     }
   }
 
+  // Find profile by email
+  async findByEmail(email) {
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('gmail', email)
+        .single();
+
+      if (error) {
+        if (error.code === 'PGRST116') {
+          return null; // No rows found
+        }
+        throw error;
+      }
+
+      return data ? Profile.fromSupabase(data) : null;
+    } catch (error) {
+      console.error('Error finding profile by email:', error);
+      throw error;
+    }
+  }
+
   // Find profiles by company ID
   async findByUserCompanyId(companyId) {
     try {

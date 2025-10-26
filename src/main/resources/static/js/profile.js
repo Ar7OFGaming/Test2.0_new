@@ -449,86 +449,70 @@ function logout() {
 async function buildAIProfile() {
     console.log('Global buildAIProfile function called');
     
-    // Получаем данные профиля из DOM напрямую
-    const profileName = document.getElementById('profileName')?.textContent || 'Не указано';
-    let profileEmail = document.getElementById('profileEmail')?.textContent || '';
-    
-    console.log('Profile data from DOM:', { profileName, profileEmail });
-    
-    // If email is not available from DOM, try to get it from other sources
-    if (!profileEmail || profileEmail === 'Загрузка...') {
-        profileEmail = localStorage.getItem('userEmail') || prompt('Введите ваш email:');
-        if (!profileEmail) {
-            alert('Не удалось определить email пользователя');
-            return;
-        }
-        console.log('Using email from alternative source:', profileEmail);
-    }
-    
-    if (!confirm('Создать AI-профиль? Будет отправлен webhook в n8n.')) {
+    // Получаем email текущего пользователя из localStorage
+    const userString = localStorage.getItem('user');
+    if (!userString) {
+        alert('Ошибка: не удалось найти данные пользователя. Пожалуйста, войдите снова.');
         return;
     }
     
+    const user = JSON.parse(userString);
+    const email = user.email;
+
+    if (!email) {
+        alert('Ошибка: не удалось определить email пользователя.');
+        return;
+    }
+
+    if (!confirm(`Создать AI-профиль для ${email}? Система найдет ваш профиль в базе данных и извлечет данные.`)) {
+        return;
+    }
+
+    const buildBtn = document.getElementById('buildProfileBtn');
+    const originalText = buildBtn.innerHTML;
+    buildBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Поиск профиля...';
+    buildBtn.disabled = true;
+
     try {
-        // Пытаемся найти userId из window.currentProfile или из другого источника
-        let userId = null;
-        
-        if (window.profilePanel && window.profilePanel.currentProfile) {
-            userId = window.profilePanel.currentProfile.userId;
-            console.log('Found userId from ProfilePanel:', userId);
-        } else if (window.currentProfile) {
-            userId = window.currentProfile.userId;
-            console.log('Found userId from window.currentProfile:', userId);
-        }
-        
-        if (!userId) {
-            // Если userId не найден, используем email для поиска профиля
-            console.log('UserId not found, searching by email...');
-            const searchResponse = await fetch(`/api/profiles/search?email=${encodeURIComponent(profileEmail)}`);
-            
-            if (searchResponse.ok) {
-                const profile = await searchResponse.json();
-                userId = profile.userId;
-                console.log('Found userId by search:', userId);
-            } else {
-                throw new Error('Profile not found');
-            }
-        }
-        
-        if (!userId) {
-            alert('Не удалось найти ID профиля');
-            return;
-        }
-        
-        // Отправляем запрос через backend
-        console.log('Sending request to backend:', `/api/profiles/generate-ai/${userId}`);
-        const response = await fetch(`/api/profiles/generate-ai/${userId}`, {
+        const token = localStorage.getItem('token');
+        const response = await fetch('/api/profile/generate-ai', {
             method: 'POST',
             headers: {
-                'Content-Type': 'application/json'
-            }
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ email: email })
         });
 
         if (response.ok) {
             const result = await response.json();
-            console.log('Webhook sent successfully via backend:', result);
-            alert('✅ Webhook отправлен в n8n! AI-профиль будет создан автоматически.');
+            console.log('Profile data received:', result.profileData);
             
-            // Update AI profile display if available
+            // Показываем полученные данные
+            const profileDataString = JSON.stringify(result.profileData, null, 2);
+            alert(`✅ Профиль успешно найден!\n\nДанные:\n${profileDataString}`);
+            
+            // Отображаем данные на странице
             if (document.getElementById('aiProfileContent')) {
-                document.getElementById('aiProfileContent').textContent = 'Webhook отправлен в n8n для генерации AI-профиля';
+                document.getElementById('aiProfileContent').textContent = profileDataString;
                 document.getElementById('aiProfileCard').style.display = 'block';
-                
-                // Scroll to AI profile
                 document.getElementById('aiProfileCard').scrollIntoView({ behavior: 'smooth' });
             }
+
+            // Отрисовываем график
+            renderSkillsChart(result.profileData);
+
         } else {
-            console.error('Webhook failed:', response.status, response.statusText);
-            alert('❌ Ошибка отправки webhook: ' + response.status + ' ' + response.statusText);
+            const error = await response.json();
+            console.error('AI Profile generation failed:', response.status, error);
+            alert(`❌ Ошибка: ${error.error || 'Не удалось получить данные профиля.'}`);
         }
     } catch (error) {
-        console.error('Error sending webhook:', error);
+        console.error('Error building AI profile:', error);
         alert('❌ Ошибка соединения с сервером: ' + error.message);
+    } finally {
+        buildBtn.innerHTML = originalText;
+        buildBtn.disabled = false;
     }
 }
 
@@ -547,27 +531,52 @@ window.enableBuildButton = function() {
 async function analyzeCompetencies() {
     console.log('analyzeCompetencies called');
     
+    // Находим input с файлами в модальном окне
+    const fileInput = document.getElementById('employeeFileInput');
+    if (!fileInput || fileInput.files.length === 0) {
+        alert('Пожалуйста, выберите файлы для анализа в модальном окне "Загрузка файлов для анализа".');
+        // Открываем модальное окно, если оно закрыто
+        const modal = new bootstrap.Modal(document.getElementById('employeeUploadModal'));
+        modal.show();
+        return;
+    }
+
+    const files = fileInput.files;
     const userEmail = localStorage.getItem('userEmail') || 'user@example.com';
+
+    // Создаем FormData для отправки файлов
+    const formData = new FormData();
+    for (let i = 0; i < files.length; i++) {
+        formData.append('files', files[i]);
+    }
+    
+    // Добавляем другие данные
+    formData.append('userEmail', userEmail);
+    // При необходимости можно добавить и другие поля из профиля
+    // formData.append('userName', document.getElementById('profileName')?.textContent || '');
+
+    console.log('Sending files for analysis to webhook via backend...');
     
     try {
-        const response = await fetch('/api/profiles/analyze-competencies', {
+        const response = await fetch('/api/profile/analyze-competencies', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                userEmail: userEmail,
-                activationCode: 'mock-activation-code'
-            })
+            // ВАЖНО: не устанавливаем 'Content-Type', браузер сделает это сам для FormData
+            body: formData
         });
 
         if (response.ok) {
             const result = await response.json();
             console.log('Competencies analysis successful:', result);
-            alert('✅ Анализ компетенций запущен! Результаты будут доступны в профиле.');
+            alert('✅ Файлы успешно отправлены на анализ! Результаты будут доступны в профиле.');
+            // Закрываем модальное окно после успеха
+            const modal = bootstrap.Modal.getInstance(document.getElementById('employeeUploadModal'));
+            if (modal) {
+                modal.hide();
+            }
         } else {
-            console.error('Competencies analysis failed:', response.status);
-            alert('❌ Ошибка анализа компетенций: ' + response.status);
+            const errorText = await response.text();
+            console.error('Competencies analysis failed:', response.status, errorText);
+            alert(`❌ Ошибка анализа компетенций: ${response.status} - ${errorText}`);
         }
     } catch (error) {
         console.error('Error analyzing competencies:', error);
@@ -713,6 +722,73 @@ function resendVerificationCode() {
         console.error('ProfilePanel not initialized yet');
         alert('Система еще загружается. Попробуйте через несколько секунд.');
     }
+}
+
+let skillsChartInstance = null; // Переменная для хранения инстанса чарта
+
+function renderSkillsChart(profileData) {
+    const ctx = document.getElementById('skillsChart');
+    if (!ctx) {
+        console.error('Canvas element for chart not found!');
+        return;
+    }
+
+    // Уничтожаем предыдущий чарт, если он был
+    if (skillsChartInstance) {
+        skillsChartInstance.destroy();
+    }
+
+    const allSkills = [...(profileData.hard_skills || []), ...(profileData.meta_skills || [])];
+    
+    if (allSkills.length === 0) {
+        console.log('No skills data to display in chart.');
+        return;
+    }
+
+    // Сортируем навыки по display_score для красивого отображения
+    allSkills.sort((a, b) => a.display_score - b.display_score);
+
+    const labels = allSkills.map(skill => skill.skill_name);
+    const data = allSkills.map(skill => skill.display_score);
+
+    skillsChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Display Score',
+                data: data,
+                backgroundColor: 'rgba(118, 75, 162, 0.6)',
+                borderColor: 'rgba(118, 75, 162, 1)',
+                borderWidth: 1
+            }]
+        },
+        options: {
+            indexAxis: 'y', // Делаем гистограмму горизонтальной
+            responsive: true,
+            plugins: {
+                legend: {
+                    display: false // Скрываем легенду
+                },
+                title: {
+                    display: true,
+                    text: 'Оценка навыков (Display Score)',
+                    font: {
+                        size: 18
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    beginAtZero: true,
+                    title: {
+                        display: true,
+                        text: 'Score'
+                    }
+                }
+            }
+        }
+    });
 }
 
 // Initialize profile panel

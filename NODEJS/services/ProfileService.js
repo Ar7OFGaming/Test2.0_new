@@ -199,53 +199,26 @@ class ProfileService {
   }
 
   // Generate AI profile (Button 3)
-  async generateAIProfile(profileId) {
+  async generateAIProfile(email) {
     try {
-      const user = await userRepository.findById(profileId);
-      if (!user) {
-        throw new Error('User not found');
-      }
-
-      let profile = await profileRepository.findByUserId(user.id);
+      // Ищем профиль напрямую по email
+      const profile = await profileRepository.findByEmail(email);
       
       if (!profile) {
-        // Create empty profile
-        profile = new Profile({
-          userId: user.id,
-          profileData: {},
-          status: 'PENDING'
-        });
-        
-        if (user.company) {
-          profile.companyId = user.company.id;
-        }
-        
-        profile = await profileRepository.save(profile);
+        const error = new Error('Profile for this user not found');
+        error.statusCode = 404;
+        throw error;
       }
 
-      // Send webhook to n8n
-      const webhookResponse = await webhookService.sendAIProfileGenerationWebhook(
-        profile.userId,
-        user.email,
-        user.fullName,
-        JSON.stringify(profile.profileData),
-        user.company?.name || null,
-        user.activationCode,
-        user.telegramChatId,
-        user.status
-      );
-
+      // Возвращаем данные профиля
       return {
-        message: 'AI profile generation initiated successfully',
-        userId: profile.userId,
-        userEmail: user.email,
-        activationCode: user.activationCode,
-        status: 'webhook_sent',
-        webhookResponse
+        message: 'Profile data successfully retrieved.',
+        profileData: profile.profileData
       };
+
     } catch (error) {
       console.error('Error in generateAIProfile:', error);
-      throw error;
+      throw error; // Передаем ошибку дальше в контроллер
     }
   }
 

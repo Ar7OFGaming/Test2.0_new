@@ -16,6 +16,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.time.OffsetDateTime;
+import java.util.Optional;
 import java.util.UUID;
 
 
@@ -198,8 +199,14 @@ public class AuthService {
         
         try {
             // Находим пользователя по activation_code
-            User user = userRepository.findByActivationCode(request.getActivationCode())
-                    .orElseThrow(() -> new RuntimeException("Invalid activation code"));
+            Optional<User> userOptional = userRepository.findByActivationCode(request.getActivationCode());
+            
+            if (userOptional.isEmpty()) {
+                System.out.println("Invalid activation code: " + request.getActivationCode());
+                return new AuthResponse(null, null, null, null, null, "Invalid activation code");
+            }
+            
+            User user = userOptional.get();
             
             // Обновляем статус на "active" при первом входе
             if ("invited".equals(user.getStatus())) {
