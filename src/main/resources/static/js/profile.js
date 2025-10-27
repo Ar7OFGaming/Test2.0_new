@@ -475,32 +475,36 @@ async function buildAIProfile() {
 
     try {
         const token = localStorage.getItem('token');
-        const response = await fetch('/api/profile/generate-ai', {
-            method: 'POST',
+        const response = await fetch(`/api/profile/email/${encodeURIComponent(email)}`, {
+            method: 'GET',
             headers: {
                 'Content-Type': 'application/json',
                 'Authorization': `Bearer ${token}`
-            },
-            body: JSON.stringify({ email: email })
+            }
         });
 
         if (response.ok) {
             const result = await response.json();
-            console.log('Profile data received:', result.profileData);
+            const profileData = result.profile; // The endpoint returns { profile: {...} }
+            console.log('Profile data received:', profileData);
             
-            // Показываем полученные данные
-            const profileDataString = JSON.stringify(result.profileData, null, 2);
-            alert(`✅ Профиль успешно найден!\n\nДанные:\n${profileDataString}`);
+            // Показываем уведомление об успехе
+            alert(`✅ Профиль успешно найден и загружен!`);
             
-            // Отображаем данные на странице
-            if (document.getElementById('aiProfileContent')) {
-                document.getElementById('aiProfileContent').textContent = profileDataString;
-                document.getElementById('aiProfileCard').style.display = 'block';
-                document.getElementById('aiProfileCard').scrollIntoView({ behavior: 'smooth' });
+            // Скрываем блок для вывода сырого JSON
+            const aiProfileContentEl = document.getElementById('aiProfileContent');
+            if (aiProfileContentEl && aiProfileContentEl.parentElement) {
+                aiProfileContentEl.parentElement.style.display = 'none';
             }
 
-            // Отрисовываем график
-            renderSkillsChart(result.profileData);
+            // Показываем карточку AI-профиля (где находится гистограмма) и скроллим к ней
+            document.getElementById('aiProfileCard').style.display = 'block';
+            document.getElementById('aiProfileCard').scrollIntoView({ behavior: 'smooth' });
+
+            // Отрисовываем график, если есть данные
+            if (profileData && profileData.profileData) {
+                renderSkillsChart(profileData.profileData);
+            }
 
         } else {
             const error = await response.json();
@@ -776,11 +780,25 @@ function renderSkillsChart(profileData) {
                     font: {
                         size: 18
                     }
+                },
+                datalabels: {
+                    anchor: 'end',
+                    align: 'end',
+                    color: 'rgba(0, 0, 0, 0.7)',
+                    font: {
+                        weight: 'bold'
+                    },
+                    formatter: (value) => {
+                        return Math.round(value);
+                    },
+                    offset: -20, // Смещаем текст немного левее от края
+                    padding: 0
                 }
             },
             scales: {
                 x: {
                     beginAtZero: true,
+                    max: 100,
                     title: {
                         display: true,
                         text: 'Score'
@@ -839,7 +857,11 @@ async function loadJobRoles() {
     
     try {
         console.log('Loading job roles from /api/job-roles...');
-        const response = await fetch('/api/job-roles');
+        const response = await fetch('/api/job-roles', {
+            headers: {
+                'Authorization': `Bearer ${localStorage.getItem('token')}`
+            }
+        });
         
         console.log('Response status:', response.status);
         console.log('Response ok:', response.ok);
@@ -1110,10 +1132,11 @@ window.selectJobRole = async function(roleId, roleTitle) {
     
     // Отправляем запрос на назначение роли (гибкий endpoint с email)
     try {
-        const response = await fetch(`/api/profiles/assign-role`, {
+        const response = await fetch(`/api/profiles/assign-job-role-flexible`, {
             method: 'POST',
             headers: {
-                'Content-Type': 'application/json'
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${localStorage.getItem('token')}`
             },
             body: JSON.stringify({ jobRoleId: roleId, email: finalEmail })
         });

@@ -16,7 +16,6 @@ router.get('/company/:companyId', authenticateToken, profileController.getCompan
 router.get('/all', authenticateToken, profileController.getAllProfiles);
 router.put('/:userId/status', authenticateToken, profileController.updateProfileStatus);
 router.post('/employee', authenticateToken, profileController.createEmployeeProfile);
-router.post('/generate-ai', authenticateToken, profileController.generateAIProfile);
 router.post('/:userId/assign-job-role', authenticateToken, profileController.assignJobRoleToUser);
 router.post('/assign-job-role-flexible', authenticateToken, profileController.assignJobRoleFlexible);
 

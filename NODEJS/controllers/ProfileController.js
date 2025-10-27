@@ -171,28 +171,6 @@ class ProfileController {
     }
   }
 
-  // Generate AI profile (Button 3)
-  async generateAIProfile(req, res) {
-    try {
-      const { email } = req.body;
-
-      if (!email) {
-        return res.status(400).json({
-          error: 'User email is required to generate AI profile'
-        });
-      }
-
-      const result = await profileService.generateAIProfile(email);
-      
-      res.json(result);
-    } catch (error) {
-      console.error('Generate AI profile error:', error);
-      res.status(error.statusCode || 500).json({
-        error: error.message
-      });
-    }
-  }
-
   // Assign job role to user (Button 2)
   async assignJobRoleToUser(req, res) {
     try {
@@ -205,16 +183,7 @@ class ProfileController {
         });
       }
 
-      // В мок-режиме просто возвращаем успех
-      const result = {
-        message: 'Job role assigned successfully',
-        userId: userId,
-        userEmail: 'user@example.com',
-        jobRoleTitle: 'Mock Job Role',
-        jobRoleId: jobRoleId,
-        status: 'success'
-      };
-      
+      const result = await profileService.assignJobRoleToUser(userId, jobRoleId);
       res.json(result);
     } catch (error) {
       console.error('Assign job role error:', error);
@@ -241,16 +210,7 @@ class ProfileController {
         });
       }
 
-      // В мок-режиме просто возвращаем успех
-      const result = {
-        message: 'Job role assigned successfully',
-        userEmail: email || 'user@example.com',
-        activationCode: activationCode || 'mock-activation-code',
-        jobRoleTitle: 'Mock Job Role',
-        jobRoleId: jobRoleId,
-        status: 'success'
-      };
-      
+      const result = await profileService.assignJobRoleFlexible(jobRoleId, activationCode, email);
       res.json(result);
     } catch (error) {
       console.error('Assign job role flexible error:', error);

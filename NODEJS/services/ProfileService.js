@@ -198,30 +198,6 @@ class ProfileService {
     }
   }
 
-  // Generate AI profile (Button 3)
-  async generateAIProfile(email) {
-    try {
-      // Ищем профиль напрямую по email
-      const profile = await profileRepository.findByEmail(email);
-      
-      if (!profile) {
-        const error = new Error('Profile for this user not found');
-        error.statusCode = 404;
-        throw error;
-      }
-
-      // Возвращаем данные профиля
-      return {
-        message: 'Profile data successfully retrieved.',
-        profileData: profile.profileData
-      };
-
-    } catch (error) {
-      console.error('Error in generateAIProfile:', error);
-      throw error; // Передаем ошибку дальше в контроллер
-    }
-  }
-
   // Assign job role to user (Button 2)
   async assignJobRoleToUser(userId, jobRoleId) {
     try {

@@ -44,6 +44,32 @@ class JobRoleRepository {
     }
   }
 
+  // Find roles for a specific company OR global roles
+  async findForCompanyOrGlobal(companyId) {
+    try {
+      let query = supabase.from('job_roles').select('*');
+
+      if (companyId) {
+        // Roles for the specific company OR global roles (company_id is null)
+        query = query.or(`company_id.eq.${companyId},company_id.is.null`);
+      } else {
+        // Only global roles if user has no company
+        query = query.is('company_id', null);
+      }
+
+      const { data, error } = await query;
+
+      if (error) {
+        throw error;
+      }
+
+      return data.map(jobRole => JobRole.fromSupabase(jobRole));
+    } catch (error) {
+      console.error('Error finding for company or global roles:', error);
+      throw error;
+    }
+  }
+
   // Get all job roles
   async findAll() {
     try {

@@ -2,7 +2,7 @@ const { v4: uuidv4 } = require('uuid');
 
 class Profile {
   constructor(data = {}) {
-    this.userId = data.user_id || data.userId || null;
+    this.userId = data.id_key || data.userId || null;
     this.profileData = data.profile_data || data.profileData || {};
     this.companyId = data.company_id || data.companyId || null;
     this.status = data.status || 'PENDING';
@@ -12,7 +12,7 @@ class Profile {
   // Convert to Supabase format
   toSupabase() {
     return {
-      user_id: this.userId,
+      id_key: this.userId,
       profile_data: this.profileData,
       company_id: this.companyId,
       last_updated: this.lastUpdated
@@ -22,7 +22,7 @@ class Profile {
   // Create from Supabase data
   static fromSupabase(data) {
     const profile = new Profile();
-    profile.userId = data.user_id;
+    profile.userId = data.id_key;
     profile.profileData = data.profile_data;
     profile.companyId = data.company_id;
     profile.lastUpdated = data.last_updated;

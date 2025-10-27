@@ -8,7 +8,7 @@ class ProfileRepository {
       const { data, error } = await supabase
         .from('profiles')
         .select('*')
-        .eq('user_id', userId)
+        .eq('id_key', userId)
         .single();
 
       if (error) {
@@ -127,7 +127,7 @@ class ProfileRepository {
       const { data, error } = await supabase
         .from('profiles')
         .update(profile.toSupabase())
-        .eq('user_id', profile.userId)
+        .eq('id_key', profile.userId)
         .select()
         .single();
 
@@ -148,7 +148,7 @@ class ProfileRepository {
       const { error } = await supabase
         .from('profiles')
         .delete()
-        .eq('user_id', userId);
+        .eq('id_key', userId);
 
       if (error) {
         throw error;

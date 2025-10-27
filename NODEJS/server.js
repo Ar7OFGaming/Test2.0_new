@@ -12,9 +12,10 @@ const companyRoutes = require('./routes/company');
 const fileRoutes = require('./routes/files');
 const webhookRoutes = require('./routes/webhooks');
 const healthRoutes = require('./routes/health');
+const jobRoleRoutes = require('./routes/job-roles');
 
 const app = express();
-const PORT = process.env.PORT || 8089;
+const PORT = process.env.PORT || 8052;
 
 // Security middleware - отключаем CSP для демо
 app.use(helmet({
@@ -64,111 +65,6 @@ app.get('/company', (req, res) => {
   res.sendFile(path.join(__dirname, '../src/main/resources/templates/company.html'));
 });
 
-app.get('/create-employee', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public/create-employee.html'));
-});
-
-// API для создания сотрудника (публичный для демо)
-app.post('/api/demo/create-employee', async (req, res) => {
-  try {
-    const { email, fullName, telegramChatId } = req.body;
-
-    if (!email || !fullName) {
-      return res.status(400).json({
-        error: 'Employee email and full name are required'
-      });
-    }
-
-    // Проверяем, используется ли реальная конфигурация
-    const isRealConfig = process.env.SUPABASE_URL && 
-                        process.env.SUPABASE_URL !== 'https://placeholder.supabase.co' &&
-                        process.env.SUPABASE_ANON_KEY &&
-                        process.env.SUPABASE_ANON_KEY !== 'placeholder-anon-key';
-
-    if (isRealConfig) {
-      // Реальное создание сотрудника в Supabase
-      const { supabase } = require('./config/supabase');
-      
-      // Проверяем, что email не занят
-      const { data: existingUser } = await supabase
-        .from('users')
-        .select('id')
-        .eq('email', email)
-        .single();
-
-      if (existingUser) {
-        return res.status(400).json({
-          error: 'Email already exists'
-        });
-      }
-
-      // Генерируем activation_code
-      const activationCode = 'EMP-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
-      
-      // Создаем сотрудника в БД
-      const { data: newEmployee, error } = await supabase
-        .from('users')
-        .insert([{
-          email: email,
-          full_name: fullName,
-          activation_code: activationCode,
-          status: 'invited',
-          telegram_chat_id: telegramChatId || null,
-          created_at: new Date().toISOString()
-        }])
-        .select()
-        .single();
-
-      if (error) {
-        console.error('Supabase insert error:', error);
-        return res.status(500).json({
-          error: 'Failed to create employee: ' + error.message
-        });
-      }
-
-      res.status(201).json({
-        employee: {
-          id: newEmployee.id,
-          email: newEmployee.email,
-          fullName: newEmployee.full_name,
-          role: 'EMPLOYEE',
-          status: newEmployee.status,
-          activationCode: newEmployee.activation_code,
-          telegramChatId: newEmployee.telegram_chat_id
-        },
-        message: `Employee created successfully. Activation code: ${activationCode}`,
-        activationCode: activationCode
-      });
-    } else {
-      // Мок-режим для тестирования
-      console.warn('⚠️  Using mock employee creation');
-      
-      const activationCode = 'EMP-' + Date.now(); // Генерируем код
-      
-      const mockEmployee = {
-        id: 'mock-employee-' + Date.now(),
-        email,
-        fullName,
-        role: 'EMPLOYEE',
-        status: 'invited',
-        activationCode,
-        telegramChatId: telegramChatId || null
-      };
-
-      res.status(201).json({
-        employee: mockEmployee,
-        message: `Employee created successfully. Activation code: ${activationCode}`,
-        activationCode: activationCode
-      });
-    }
-  } catch (error) {
-    console.error('Create employee error:', error);
-    res.status(400).json({
-      error: error.message
-    });
-  }
-});
-
 // Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);
@@ -176,6 +72,7 @@ app.use('/api/company', companyRoutes);
 app.use('/api/files', fileRoutes);
 app.use('/api/webhooks', webhookRoutes);
 app.use('/api/health', healthRoutes);
+app.use('/api/job-roles', jobRoleRoutes);
 
 // API info endpoint
 app.get('/api', (req, res) => {
